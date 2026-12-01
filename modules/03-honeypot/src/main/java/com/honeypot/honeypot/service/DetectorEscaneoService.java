@@ -72,7 +72,7 @@ public class DetectorEscaneoService {
         List<String> serviciosDetectados;
         LoginAttempt intentoEscaneo;
         synchronized (this) {
-            if (!ip.equals(sesionesSinCredenciales.remove(claveSesion))) {
+            if (sesionesSinCredenciales.remove(claveSesion) == null) {
                 return;
             }
 

@@ -324,11 +324,10 @@ public class FtpHoneypot {
 
                 //al cerrar la conexión se olvida el USER guardado
                 session.removeAttribute(USUARIO_SESION);
-                InetSocketAddress clientAddress = session.getClientAddress();
-                if (clientAddress != null) {
+                String ip = ipCliente(session);
+                if (ip != null) {
                     ftpEventService.registrarCierreSinCredenciales(
-                            clientAddress.getAddress().getHostAddress(),
-                            claveDeSesion(session));
+                            ip, claveDeSesion(session));
                 }
                 return FtpletResult.DEFAULT;
             }

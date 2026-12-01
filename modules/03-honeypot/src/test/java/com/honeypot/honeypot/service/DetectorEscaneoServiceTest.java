@@ -98,6 +98,20 @@ class DetectorEscaneoServiceTest {
     }
 
     @Test
+    void cierreSinCredencialesAceptaLaIpRealDistintaDeLaIpDelProxy() throws Exception {
+        detectorEscaneoService.registrarConexion(
+                "172.21.0.5", "honeypot-ftp", java.time.Instant.now(), "ftp-proxy-session");
+
+        detectorEscaneoService.registrarCierreSinCredenciales(
+                "203.0.113.50", "honeypot-ftp", java.time.Instant.now(), "ftp-proxy-session");
+
+        List<Map<String, Object>> scanEvents = esperarEventoPersistido("203.0.113.50");
+        assertThat(scanEvents).isNotEmpty();
+        assertThat(scanEvents.get(0).get("service_attacked")).isEqualTo("honeypot-scan");
+        assertThat(scanEvents.get(0).get("tipo_ataque")).isEqualTo("escaneo");
+    }
+
+    @Test
     void cerrarFTPDespuesDeEnviarCredencialesNoGeneraEscaneoPorConexionUnica() throws Exception {
         try (Socket ftp = new Socket("127.0.0.1", FTP_PORT,
                 InetAddress.getByName("127.0.0.4"), 0);
