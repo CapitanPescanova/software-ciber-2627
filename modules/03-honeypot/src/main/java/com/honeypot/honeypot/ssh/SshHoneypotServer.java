@@ -2,11 +2,11 @@ package com.honeypot.honeypot.ssh;
 
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
+import org.apache.sshd.common.AttributeRepository;
 import org.apache.sshd.common.config.keys.KeyUtils;
-import org.apache.sshd.common.io.IoAcceptor;
-import org.apache.sshd.common.io.IoServiceEventListener;
 import org.apache.sshd.common.session.Session;
 import org.apache.sshd.common.session.SessionListener;
+import org.apache.sshd.contrib.server.session.proxyprotocol.ProxyProtocolAcceptor;
 import org.apache.sshd.core.CoreModuleProperties;
 import org.apache.sshd.server.SshServer;
 import org.apache.sshd.server.keyprovider.SimpleGeneratorHostKeyProvider;
@@ -28,6 +28,8 @@ import java.util.List;
 public class SshHoneypotServer {
 
     private static final Logger log = LoggerFactory.getLogger(SshHoneypotServer.class);
+    private static final AttributeRepository.AttributeKey<Boolean> CONTACTO_REGISTRADO =
+            new AttributeRepository.AttributeKey<>();
 
     @Value("${honeypot.ssh.port:2222}")
     private int port;
@@ -56,21 +58,7 @@ public class SshHoneypotServer {
         sshd.setPort(port);
         sshd.setKeyPairProvider(new SimpleGeneratorHostKeyProvider(Paths.get(hostKeyPath)));
         CoreModuleProperties.SERVER_IDENTIFICATION.set(sshd, serverVersion);
-        sshd.setIoServiceEventListener(new IoServiceEventListener() {
-            @Override
-            public void connectionAccepted(
-                    IoAcceptor acceptor,
-                    SocketAddress localAddress,
-                    SocketAddress remoteAddress,
-                    SocketAddress serviceAddress
-            ) {
-                if (remoteAddress instanceof InetSocketAddress inet
-                        && inet.getAddress() != null) {
-                    detectorEscaneoService.registrarContacto(
-                            inet.getAddress().getHostAddress(), "honeypot-ssh", Instant.now());
-                }
-            }
-        });
+        sshd.setServerProxyAcceptor(new ProxyProtocolAcceptor());
         sshd.addSessionListener(new SessionListener() {
             @Override
             public void sessionCreated(Session session) {
@@ -83,6 +71,15 @@ public class SshHoneypotServer {
             }
 
             @Override
+            public void sessionPeerIdentificationReceived(
+                    Session session,
+                    String version,
+                    List<String> extraLines
+            ) {
+                registrarContacto(session);
+            }
+
+            @Override
             public void sessionClosed(Session session) {
                 if (session instanceof ServerSession serverSession
                         && serverSession.getClientAddress() instanceof InetSocketAddress inet) {
@@ -90,6 +87,7 @@ public class SshHoneypotServer {
                             inet.getAddress().getHostAddress(), "honeypot-ssh", Instant.now(),
                             claveSesion(serverSession));
                 }
+                registrarContacto(session);
             }
         });
 
@@ -115,6 +113,18 @@ public class SshHoneypotServer {
 
     private static String claveSesion(Session session) {
         return "ssh-" + System.identityHashCode(session);
+    }
+
+    private void registrarContacto(Session session) {
+        if (session.getAttribute(CONTACTO_REGISTRADO) != null) {
+            return;
+        }
+        session.setAttribute(CONTACTO_REGISTRADO, Boolean.TRUE);
+        if (session instanceof ServerSession serverSession
+                && serverSession.getClientAddress() instanceof InetSocketAddress inet) {
+            detectorEscaneoService.registrarContacto(
+                    inet.getAddress().getHostAddress(), "honeypot-ssh", Instant.now());
+        }
     }
 
     private SshAttemptData buildAttempt(ServerSession session, String username,
