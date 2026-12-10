@@ -176,22 +176,22 @@ public class FtpHoneypot {
     }
 
     private final class PreAuthenticationFtpHandler
-        extends DefaultFtpHandler {
+            extends DefaultFtpHandler {
 
         @Override
-    public void sessionCreated(FtpIoSession session) throws Exception {
-        InetSocketAddress clientAddress = session.getFtpletSession().getClientAddress();
-        try {
-            FtpSession ftpSession = session.getFtpletSession();
-            String claveSesion = "ftp-" + System.identityHashCode(ftpSession);
-            ftpSession.setAttribute(CLAVE_SESION, claveSesion);
-            ftpEventService.registrarConexion(
-                    clientAddress.getAddress().getHostAddress(), claveSesion);
-        } catch (RuntimeException e) {
-            log.error("No se pudo registrar la conexion al servicio FTP", e);
+        public void sessionCreated(FtpIoSession session) throws Exception {
+            InetSocketAddress clientAddress = session.getFtpletSession().getClientAddress();
+            try {
+                FtpSession ftpSession = session.getFtpletSession();
+                String claveSesion = "ftp-" + System.identityHashCode(ftpSession);
+                ftpSession.setAttribute(CLAVE_SESION, claveSesion);
+                ftpEventService.registrarConexion(
+                        clientAddress.getAddress().getHostAddress(), claveSesion);
+            } catch (RuntimeException e) {
+                log.error("No se pudo registrar la conexion al servicio FTP", e);
+            }
+            super.sessionCreated(session);
         }
-        super.sessionCreated(session);
-    }
 
         @Override
         public void sessionClosed(FtpIoSession session) throws Exception {
