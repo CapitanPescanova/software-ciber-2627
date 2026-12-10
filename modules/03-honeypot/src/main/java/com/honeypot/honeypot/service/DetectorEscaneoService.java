@@ -46,7 +46,6 @@ public class DetectorEscaneoService {
         synchronized (this) {
             sesionesSinCredenciales.put(claveSesion, ip);
         }
-        registrarContacto(ip, servicio, momento);
     }
 
     public void marcarCredencial(String claveSesion) {

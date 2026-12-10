@@ -9,6 +9,7 @@ import static org.mockito.Mockito.when;
 
 import java.net.InetAddress;
 import java.net.Socket;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
@@ -101,6 +102,8 @@ class DetectorEscaneoServiceTest {
     void cierreSinCredencialesAceptaLaIpRealDistintaDeLaIpDelProxy() throws Exception {
         detectorEscaneoService.registrarConexion(
                 "172.21.0.5", "honeypot-ftp", java.time.Instant.now(), "ftp-proxy-session");
+        detectorEscaneoService.registrarConexion(
+                "172.21.0.5", "honeypot-ssh", java.time.Instant.now(), "ssh-proxy-session");
 
         detectorEscaneoService.registrarCierreSinCredenciales(
                 "203.0.113.50", "honeypot-ftp", java.time.Instant.now(), "ftp-proxy-session");
@@ -109,6 +112,11 @@ class DetectorEscaneoServiceTest {
         assertThat(scanEvents).isNotEmpty();
         assertThat(scanEvents.get(0).get("service_attacked")).isEqualTo("honeypot-scan");
         assertThat(scanEvents.get(0).get("tipo_ataque")).isEqualTo("escaneo");
+        Long proxyScanEvents = jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM login_attempts WHERE source_ip = ? "
+                        + "AND service_attacked = 'honeypot-scan' AND tipo_ataque = 'escaneo'",
+                Long.class, "172.21.0.5");
+        assertThat(proxyScanEvents).isZero();
     }
 
     @Test
@@ -136,6 +144,11 @@ class DetectorEscaneoServiceTest {
                         InetAddress.getByName("127.0.0.5"), 0)) {
             assertThat(ftp.isConnected()).isTrue();
             assertThat(ssh.isConnected()).isTrue();
+
+            ftp.getOutputStream().write("USER prueba\r\n".getBytes(StandardCharsets.US_ASCII));
+            ftp.getOutputStream().flush();
+            ssh.getOutputStream().write("SSH-2.0-prueba\r\n".getBytes(StandardCharsets.US_ASCII));
+            ssh.getOutputStream().flush();
 
             List<Map<String, Object>> scanEvents = esperarEventoPersistido("127.0.0.5");
             assertThat(scanEvents).isNotEmpty();
